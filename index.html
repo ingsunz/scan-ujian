@@ -8,9 +8,6 @@
   <script src="https://unpkg.com/html5-qrcode"></script>
   <style>
     body { background-color: #111827; }
-    /* Mode Kunci Ujian */
-    #examContainer { display: none; width: 100vw; height: 100vh; position: fixed; top: 0; left: 0; z-index: 9999; background: white; }
-    iframe { width: 100%; height: 100%; border: none; }
   </style>
 </head>
 <body class="text-white flex flex-col items-center justify-center min-h-screen p-4">
@@ -24,21 +21,13 @@
     <div id="status" class="text-sm font-semibold text-yellow-500 animate-pulse">Menunggu QR Code Terdeteksi...</div>
   </div>
 
-  <div id="examContainer">
-    <iframe id="examFrame" src=""></iframe>
-  </div>
-
   <script>
-    let cheatCount = 0;
-    const examContainer = document.getElementById('examContainer');
-    const examFrame = document.getElementById('examFrame');
-
     // 1. Inisialisasi Kamera Scanner
     const html5QrcodeScanner = new Html5Qrcode("reader");
     
     html5QrcodeScanner.start(
-      { facingMode: "environment" }, // Pakai kamera belakang
-      { fps: 10, qrbox: { width: 250, height: 250 } },
+      { facingMode: "environment" }, // Kamera belakang
+      { fps: 15, qrbox: { width: 250, height: 250 } }, // Naikkan FPS agar lebih sensitif
       onScanSuccess
     ).catch(err => {
       document.getElementById('status').innerText = "Gagal akses kamera. Pastikan izin kamera aktif!";
@@ -46,48 +35,32 @@
 
     // 2. Ketika QR Code Berhasil Di-scan
     function onScanSuccess(decodedText) {
+      // Cek apakah yang di-scan benar link Google Form
       if (decodedText.startsWith("https://docs.google.com/forms")) {
-        html5QrcodeScanner.stop(); // Matikan kamera
-        mulaiUjianLockdown(decodedText);
+        html5QrcodeScanner.stop(); // Matikan kamera agar hemat baterai HP
+        
+        document.getElementById('status').className = "text-sm font-semibold text-green-500";
+        document.getElementById('status').innerText = "QR Berhasil Dikenali! Membuka Ujian...";
+
+        // Jalankan proteksi fullscreen dan langsung arahkan ke link Form ujian
+        bukaUjianAman(decodedText);
       } else {
         document.getElementById('status').innerText = "QR Code salah! Ini bukan link Google Form Ujian.";
       }
     }
 
-    // 3. Fungsi Memulai Mode Lockdown
-    function mulaiUjianLockdown(urlForm) {
-      // Aktifkan Mode Fullscreen Paksa
+    // 3. Fungsi Pengunci & Pengalih ke Google Form
+    function bukaUjianAman(urlForm) {
+      // Minta izin Fullscreen ke HP Siswa
       const docEl = document.documentElement;
       if (docEl.requestFullscreen) docEl.requestFullscreen();
       else if (docEl.webkitRequestFullscreen) docEl.webkitRequestFullscreen();
       else if (docEl.msRequestFullscreen) docEl.msRequestFullscreen();
 
-      // Tampilkan bingkai kuis menutupi seluruh layar HP
-      examFrame.src = urlForm;
-      examContainer.style.display = "block";
-
-      // Aktifkan Fitur Keamanan Anti Pindah Tab / Minimalkan Aplikasi
-      document.addEventListener("visibilitychange", deteksiKecurangan);
-      window.addEventListener("blur", deteksiKecurangan);
-    }
-
-    // 4. Sistem Deteksi Kecurangan (Keluar dari Aplikasi)
-    function deteksiKecurangan() {
-      if (document.hidden || !document.hasFocus()) {
-        cheatCount++;
-        alert(`PERINGATAN KECURANGAN #${cheatCount}!\nKamu dilarang keluar dari halaman ujian. Pelanggaran dicatat oleh sistem.`);
-        
-        if (cheatCount >= 2) {
-          // Jika bandel keluar sampai 2 kali, kunci layar & hanguskan ujian
-          examContainer.innerHTML = `
-            <div class="flex flex-col items-center justify-center h-full bg-red-900 text-white p-6 text-center">
-              <h1 class="text-3xl font-bold mb-2">AKSES DIKUNCI</h1>
-              <p class="text-lg">Kamu dikeluarkan secara otomatis karena terdeteksi keluar dari aplikasi ujian sebanyak 2 kali.</p>
-            </div>
-          `;
-          document.removeEventListener("visibilitychange", deteksiKecurangan);
-        }
-      }
+      // Beri jeda 300ms agar browser sempat masuk mode fullscreen, lalu ganti halaman ke Google Form
+      setTimeout(function() {
+        window.location.href = urlForm;
+      }, 300);
     }
   </script>
 </body>
