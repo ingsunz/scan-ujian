@@ -22,46 +22,50 @@
   </div>
 
   <script>
-    // 1. Inisialisasi Kamera Scanner
-    const html5QrcodeScanner = new Html5Qrcode("reader");
-    
-    html5QrcodeScanner.start(
-      { facingMode: "environment" }, // Kamera belakang
-      { fps: 15, qrbox: { width: 250, height: 250 } }, // Naikkan FPS agar lebih sensitif
-      onScanSuccess
-    ).catch(err => {
-      document.getElementById('status').innerText = "Gagal akses kamera. Pastikan izin kamera aktif!";
-    });
+  const html5QrcodeScanner = new Html5Qrcode("reader");
+  const statusElement = document.getElementById('status');
+  
+  html5QrcodeScanner.start(
+    { facingMode: "environment" }, // Kamera belakang
+    { fps: 20, qrbox: { width: 260, height: 260 } }, // Tingkatkan sensitivitas gambar
+    onScanSuccess
+  ).catch(err => {
+    statusElement.innerText = "Gagal akses kamera: " + err;
+    statusElement.className = "text-sm font-semibold text-red-500";
+  });
 
-    // 2. Ketika QR Code Berhasil Di-scan
-    function onScanSuccess(decodedText) {
-      // Cek apakah yang di-scan benar link Google Form
-      if (decodedText.startsWith("https://docs.google.com/forms")) {
-        html5QrcodeScanner.stop(); // Matikan kamera agar hemat baterai HP
+  function onScanSuccess(decodedText) {
+    // Bunyi atau getar pendek jika HP mendukung saat scan sukses
+    if (navigator.vibrate) navigator.vibrate(100);
+
+    statusElement.className = "text-sm font-semibold text-green-400";
+    statusElement.innerText = "QR Terbaca! Teks: " + decodedText;
+
+    // Cek apakah teks mengandung link Google Form
+    if (decodedText.includes("docs.google.com/forms")) {
+      html5QrcodeScanner.stop().then(() => {
+        statusElement.innerText = "Membuka halaman ujian...";
         
-        document.getElementById('status').className = "text-sm font-semibold text-green-500";
-        document.getElementById('status').innerText = "QR Berhasil Dikenali! Membuka Ujian...";
+        // Coba aktifkan Fullscreen
+        try {
+          const docEl = document.documentElement;
+          if (docEl.requestFullscreen) docEl.requestFullscreen();
+          else if (docEl.webkitRequestFullscreen) docEl.webkitRequestFullscreen();
+        } catch(e) {
+          console.log("Fullscreen ditolak browser");
+        }
 
-        // Jalankan proteksi fullscreen dan langsung arahkan ke link Form ujian
-        bukaUjianAman(decodedText);
-      } else {
-        document.getElementById('status').innerText = "QR Code salah! Ini bukan link Google Form Ujian.";
-      }
+        // Langsung alihkan tanpa jeda lama
+        window.location.href = decodedText;
+      }).catch(err => {
+        // Jika gagal stop kamera, tetap paksa pindah halaman
+        window.location.href = decodedText;
+      });
+    } else {
+      statusElement.className = "text-sm font-semibold text-red-400";
+      statusElement.innerText = "Bukan QR Ujian! Teks terbaca: " + decodedText;
     }
-
-    // 3. Fungsi Pengunci & Pengalih ke Google Form
-    function bukaUjianAman(urlForm) {
-      // Minta izin Fullscreen ke HP Siswa
-      const docEl = document.documentElement;
-      if (docEl.requestFullscreen) docEl.requestFullscreen();
-      else if (docEl.webkitRequestFullscreen) docEl.webkitRequestFullscreen();
-      else if (docEl.msRequestFullscreen) docEl.msRequestFullscreen();
-
-      // Beri jeda 300ms agar browser sempat masuk mode fullscreen, lalu ganti halaman ke Google Form
-      setTimeout(function() {
-        window.location.href = urlForm;
-      }, 300);
-    }
-  </script>
+  }
+</script>
 </body>
 </html>
